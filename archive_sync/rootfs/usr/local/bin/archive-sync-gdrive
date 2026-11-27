@@ -454,6 +454,7 @@ def sync_remote(remote: str, dirs: list[str], max_duration: int, versions: str) 
            "--max-transfer", f"{MAX_TRANSFER_GB}G", "--cutoff-mode", "soft",
            "--max-duration", f"{max_duration}s",
            "--drive-stop-on-upload-limit", "--max-delete", str(MAX_DELETE),
+           "--no-update-dir-modtime", "--drive-chunk-size", "32M", "--retries", "1",
            "--fast-list", "--transfers", "4", "--checkers", "8",
            "--use-json-log", "--log-level", "INFO", "--stats", "1m", "--stats-log-level", "NOTICE"]
     if BWLIMIT:
