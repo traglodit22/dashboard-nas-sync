@@ -11,6 +11,7 @@ All endpoints require the same Bearer token as sync control.
 import hashlib
 import hmac
 import json
+import mimetypes
 import os
 import secrets
 import ssl
@@ -42,6 +43,59 @@ TLS_CERT = os.path.join(TLS_CERT_DIR, "fullchain.pem")
 TLS_KEY = os.path.join(TLS_CERT_DIR, "privkey.pem")
 
 CHUNK = 256 * 1024
+
+DEFAULT_CORS_ORIGINS = (
+    "https://plansolo.ru",
+    "https://www.plansolo.ru",
+    "http://localhost:3000",
+    "http://127.0.0.1:3000",
+)
+_CORS_ENV = os.environ.get("NAS_CORS_ORIGINS", "").strip()
+CORS_ORIGINS = frozenset(
+    o.strip().rstrip("/")
+    for o in (_CORS_ENV.split(",") if _CORS_ENV else DEFAULT_CORS_ORIGINS)
+    if o.strip()
+)
+
+_MEDIA_MIME = {
+    ".mp4": "video/mp4",
+    ".m4v": "video/x-m4v",
+    ".mov": "video/quicktime",
+    ".webm": "video/webm",
+    ".mkv": "video/x-matroska",
+    ".avi": "video/x-msvideo",
+    ".3gp": "video/3gpp",
+    ".mp3": "audio/mpeg",
+    ".m4a": "audio/mp4",
+    ".m4b": "audio/mp4",
+    ".aac": "audio/aac",
+    ".ogg": "audio/ogg",
+    ".wav": "audio/wav",
+    ".flac": "audio/flac",
+    ".jpg": "image/jpeg",
+    ".jpeg": "image/jpeg",
+    ".png": "image/png",
+    ".webp": "image/webp",
+    ".gif": "image/gif",
+    ".heic": "image/heic",
+    ".heif": "image/heif",
+    ".avif": "image/avif",
+    ".pdf": "application/pdf",
+}
+_UNSAFE_INLINE_EXT = frozenset({".svg", ".svgz", ".html", ".htm", ".xhtml", ".xml", ".js", ".mjs"})
+
+
+def content_type_for(path):
+    """MIME для LAN-просмотра видео/фото; потенциально исполняемые типы — attachment."""
+    ext = os.path.splitext(path)[1].lower()
+    if ext in _UNSAFE_INLINE_EXT:
+        return ("application/octet-stream", True)
+    if ext in _MEDIA_MIME:
+        return (_MEDIA_MIME[ext], False)
+    guessed, _ = mimetypes.guess_type(path)
+    if guessed and (guessed.startswith(("video/", "audio/", "image/")) or guessed == "application/pdf"):
+        return (guessed, False)
+    return ("application/octet-stream", False)
 
 
 def _tokens():
@@ -235,13 +289,30 @@ class Handler(BaseHTTPRequestHandler):
     def log_message(self, *_args):
         pass
 
+    def _send_cors_headers(self):
+        origin = (self.headers.get("Origin") or "").strip().rstrip("/")
+        if origin and origin in CORS_ORIGINS:
+            self.send_header("Access-Control-Allow-Origin", origin)
+            self.send_header("Vary", "Origin")
+            self.send_header("Access-Control-Expose-Headers", "Content-Length, Content-Range, Accept-Ranges")
+
     def send_json(self, code, payload):
         raw = json.dumps(payload).encode("utf-8")
         self.send_response(code)
         self.send_header("Content-Type", "application/json")
         self.send_header("Content-Length", str(len(raw)))
+        self._send_cors_headers()
         self.end_headers()
         self.wfile.write(raw)
+
+    def do_OPTIONS(self):
+        self.send_response(204)
+        self._send_cors_headers()
+        self.send_header("Access-Control-Allow-Methods", "GET, HEAD, OPTIONS")
+        self.send_header("Access-Control-Allow-Headers", "Range")
+        self.send_header("Access-Control-Max-Age", "86400")
+        self.send_header("Content-Length", "0")
+        self.end_headers()
 
     # --- auth dispatch ---
 
@@ -384,12 +455,17 @@ class Handler(BaseHTTPRequestHandler):
         else:
             start, end, code = rng[0], rng[1], 206
         length = max(0, end - start + 1) if size > 0 else 0
+        ctype, force_attachment = content_type_for(target)
         self.send_response(code)
-        self.send_header("Content-Type", "application/octet-stream")
+        self.send_header("Content-Type", ctype)
+        self.send_header("X-Content-Type-Options", "nosniff")
+        if force_attachment:
+            self.send_header("Content-Disposition", "attachment")
         self.send_header("Accept-Ranges", "bytes")
         self.send_header("Content-Length", str(length))
         if code == 206:
             self.send_header("Content-Range", f"bytes {start}-{end}/{size}")
+        self._send_cors_headers()
         self.end_headers()
         if head_only or length == 0:
             return
