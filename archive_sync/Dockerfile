@@ -1,36 +1,29 @@
 ARG BUILD_FROM
-ARG BUILD_VERSION=0.14.0
-ARG BUILD_ARCH=amd64
-
-# Stage 1: статическая сборка nas-sync-worker под Alpine (musl, ring, без OpenSSL/cmake)
-FROM rust:alpine AS rust-builder
-RUN apk add --no-cache musl-dev
-WORKDIR /src
-COPY rust/Cargo.toml rust/Cargo.lock ./
-COPY rust/src ./src
-RUN cargo build --release --locked
-
-# Stage 2: финальный образ Home Assistant add-on (Alpine 3.24)
-# На Этапе 1 (api + backup на Rust) сохраняем python3/jq/curl для previews/gdrive/import;
-# после Этапа 4 они будут удалены.
 FROM ${BUILD_FROM}
 
-ARG BUILD_VERSION
-ARG BUILD_ARCH
-
-LABEL \
-  io.hass.name="Archive Sync Worker" \
-  io.hass.description="Resumable file synchronization worker for a mounted storage share" \
-  io.hass.arch="${BUILD_ARCH}" \
-  io.hass.type="addon" \
-  io.hass.version="${BUILD_VERSION}" \
-  org.opencontainers.image.source="https://github.com/traglodit22/dashboard-nas-sync"
+ARG WORKER_VERSION=0.14.1
 
 RUN apk add --no-cache bash curl jq coreutils python3 openssh-client unzip exiftool \
     ffmpeg vips-tools vips-heif libheif-tools rclone \
     && rclone version | head -1
 
-COPY --from=rust-builder /src/target/release/nas-sync-worker /usr/local/bin/nas-sync-worker
+# Скачиваем готовый статический бинарь из публичного GitHub Release (без компиляции Rust на HA)
+RUN set -euo pipefail; \
+    case "$(uname -m)" in \
+      x86_64) arch="amd64" ;; \
+      aarch64|arm64) arch="aarch64" ;; \
+      *) echo "Unsupported arch: $(uname -m)" >&2; exit 1 ;; \
+    esac; \
+    base="https://github.com/traglodit22/dashboard-nas-sync/releases/download/v${WORKER_VERSION}"; \
+    curl -fsSL --retry 5 --retry-delay 2 "${base}/nas-sync-worker-${arch}" -o /usr/local/bin/nas-sync-worker; \
+    curl -fsSL --retry 5 --retry-delay 2 "${base}/SHA256SUMS" -o /tmp/SHA256SUMS; \
+    expected="$(awk -v f="nas-sync-worker-${arch}" '$2 == f { print $1 }' /tmp/SHA256SUMS)"; \
+    test -n "$expected"; \
+    echo "${expected}  /usr/local/bin/nas-sync-worker" | sha256sum -c -; \
+    rm -f /tmp/SHA256SUMS; \
+    chmod 755 /usr/local/bin/nas-sync-worker; \
+    /usr/local/bin/nas-sync-worker --version
+
 COPY rootfs /
 
 RUN chmod 755 /usr/local/bin/nas-sync-worker \
