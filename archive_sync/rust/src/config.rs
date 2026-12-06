@@ -64,6 +64,36 @@ pub struct AddonOptions {
     pub gdrive_bwlimit: Option<String>,
     #[serde(default)]
     pub gdrive_versions_days: Option<i64>,
+
+    #[serde(default)]
+    pub import_enabled: bool,
+    #[serde(default)]
+    pub import_root: Option<PathBuf>,
+    #[serde(default)]
+    pub import_parallel: Option<usize>,
+    #[serde(default)]
+    pub import_skip_videos: bool,
+    #[serde(default)]
+    pub import_storage_probe_timeout_seconds: Option<u64>,
+    #[serde(default)]
+    pub import_storage_fail_limit: Option<usize>,
+    #[serde(default)]
+    pub import_dir_scan_timeout_seconds: Option<u64>,
+
+    #[serde(default)]
+    pub tunnel_enabled: bool,
+    #[serde(default)]
+    pub tunnel_host: Option<String>,
+    #[serde(default)]
+    pub tunnel_port: Option<u16>,
+    #[serde(default)]
+    pub tunnel_user: Option<String>,
+    #[serde(default)]
+    pub tunnel_remote_bind: Option<String>,
+    #[serde(default)]
+    pub tunnel_private_key: Option<String>,
+    #[serde(default)]
+    pub tunnel_key_file: Option<PathBuf>,
 }
 
 #[derive(Debug, Clone, Deserialize)]
@@ -152,6 +182,34 @@ impl AddonOptions {
 
     pub fn effective_gdrive_versions_days(&self) -> i64 {
         self.gdrive_versions_days.unwrap_or(90).max(1)
+    }
+
+    pub fn effective_import_root(&self) -> PathBuf {
+        self.import_root
+            .as_ref()
+            .filter(|p| !p.as_os_str().is_empty())
+            .cloned()
+            .unwrap_or_else(|| PathBuf::from("/share/NAS/apple-import"))
+    }
+
+    pub fn effective_import_parallel(&self) -> usize {
+        self.import_parallel.unwrap_or(4).clamp(1, 8)
+    }
+
+    pub fn effective_import_probe_timeout(&self) -> u64 {
+        self.import_storage_probe_timeout_seconds
+            .unwrap_or(30)
+            .clamp(5, 600)
+    }
+
+    pub fn effective_import_fail_limit(&self) -> usize {
+        self.import_storage_fail_limit.unwrap_or(3).clamp(1, 100)
+    }
+
+    pub fn effective_import_dir_scan_timeout(&self) -> u64 {
+        self.import_dir_scan_timeout_seconds
+            .unwrap_or(180)
+            .clamp(30, 3600)
     }
 }
 

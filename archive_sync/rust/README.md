@@ -1,28 +1,23 @@
-# `nas-sync-worker` (Rust)
+# `nas-sync-worker` (100% Rust)
 
-Единый статический Rust-бинарь для Home Assistant add-on `archive_sync` (`addons/nas_sync/` ↔ `traglodit22/dashboard-nas-sync`).
+Единый статический Rust-бинарь для Home Assistant add-on `archive_sync` (`traglodit22/dashboard-nas-sync`).
+Заменяет все 6 сервисов (без `python3`, `jq`, `unzip` и legacy-скриптов):
 
-## Реализованные подкоманды (Этап 0 + Этап 1)
-
-- `nas-sync-worker api` — замена `archive-sync-api`:
-  - HTTP `:8099` + опциональный HTTPS `:8443` с **бесшовным hot-reload TLS-сертификатов** (`ArcSwap`, без `os._exit(0)` и обрыва активных загрузок).
-  - Constant-time проверка Bearer-токенов и read-only подписанных LAN-ссылок (`HMAC-SHA256(token, "{path}|{exp}")`, совместимо с `src/lib/nasFiles/lanSign.ts`).
-  - CORS allowlist + `OPTIONS` preflight + media `Content-Type` + `X-Content-Type-Options: nosniff` + `Content-Disposition: attachment` для `.svg`/`.html`/`.js` (контракт v0.13.9).
-  - Потоковые `GET`/`HEAD` с `Range` (206), потоковый `PUT` с `X-Content-MD5` (422 при несовпадении), per-path async lock, `fsync` + atomic rename, `DELETE`, `stat`/`list`/`exists`, `/api/ping`, `/api/status`, `/api/start|pause|stop|resume`.
-  - Единая проверка монтирования (`st_dev` против `NAS_MOUNT_BASE`) с TTL-кэшем 5 с → `503 storage not mounted`.
-- `nas-sync-worker backup [--once]` — замена `archive-sync` + `services.d/archive-sync/run`:
-  - Multi-project цикл (`backup_projects_json` + основной проект).
-  - Строгая проверка монтирования **до** `create_dir_all`.
-  - Докачка `.archive-sync.part` через `Range`, очистка старых `*.archive-sync.tmp.*`, сверка размера и MD5, атомарный `rename`, батчевая отправка квитанций в `/api/sync/nas/backups/complete`.
+- `nas-sync-worker api` — HTTP `:8099` + HTTPS `:8443` с бесшовным TLS hot-reload (`ArcSwap`), Bearer + `lanSign` HMAC, CORS/MIME v0.13.9, `Range` (206), потоковый `PUT` с `X-Content-MD5` и per-path lock.
+- `nas-sync-worker backup [--once]` — multi-project резервное копирование с `Range`-докачкой `.archive-sync.part`, MD5 и строгим `st_dev` mount-check.
+- `nas-sync-worker previews [--once]` — `Semaphore`-пул превью галереи с `/tmp` staging и `kill_on_drop` (`vipsthumbnail` / `heif-convert` / `ffmpeg` / `ffprobe`).
+- `nas-sync-worker gdrive [--once]` — ночная копия NAS → Google Drive (`rclone`), UTC-окно, кэш `du`/`size`, pre-flight `--dry-run`, параллельный sync, парсер JSON-логов, редакция секретов, очистка `_versions`.
+- `nas-sync-worker import [--once]` — потоковый обход SMB с idle-watchdog, журнал `/data/import-journal` (`reserve` → `rename` → `commit`), `exiftool -stay_open`, Apple Photos CSV/ZIP/sidecar, сохранение неимпортируемых файлов.
+- `nas-sync-worker tunnel` — reverse SSH-туннель на VPS с нормализацией PEM-ключа и авторестартом.
 
 ## Локальная разработка и тесты
 
 ```bash
-cd addons/nas_sync/rust
-cargo test
+cd archive_sync/rust
+cargo clippy --all-targets -- -D warnings
+cargo test --locked -- --test-threads=1
 ```
 
-## Сборка для Home Assistant (multi-arch `amd64` + `aarch64` → GHCR)
+## Доставка в Home Assistant
 
-Готовый workflow в этом репозитории: [`build-archive-sync.yml`](../../.github/workflows/build-archive-sync.yml).
-Образ публикуется в `ghcr.io/traglodit22/archive_sync-{arch}` (`amd64` + `aarch64`), поэтому Home Assistant скачивает готовый образ за ~5 секунд без компиляции Rust на HA-хосте.
+[`build-archive-sync.yml`](../../.github/workflows/build-archive-sync.yml) собирает статические Alpine musl-бинари (`amd64` + нативный `aarch64`) и публикует их вместе с `SHA256SUMS` в публичный GitHub Release `v<version>`. `Dockerfile` на HA скачивает готовый бинарь и сверяет SHA-256 за несколько секунд.

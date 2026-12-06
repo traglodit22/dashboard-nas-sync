@@ -11,7 +11,9 @@ use nas_sync_worker::auth::TokenSource;
 use nas_sync_worker::cmd::api::{run_server, ApiConfig};
 use nas_sync_worker::cmd::backup::run_backup_service;
 use nas_sync_worker::cmd::gdrive::run_gdrive_service;
+use nas_sync_worker::cmd::import::run_import_service;
 use nas_sync_worker::cmd::previews::run_previews_service;
+use nas_sync_worker::cmd::tunnel::run_tunnel_service;
 use nas_sync_worker::config::AddonOptions;
 
 #[derive(Parser, Debug)]
@@ -58,6 +60,14 @@ enum Commands {
         #[arg(long)]
         once: bool,
     },
+    /// Run streaming Apple/NAS gallery media importer
+    Import {
+        /// Run a single walk pass and exit
+        #[arg(long)]
+        once: bool,
+    },
+    /// Run reverse SSH tunnel supervisor to Dashboard VPS
+    Tunnel,
 }
 
 #[tokio::main]
@@ -112,6 +122,12 @@ async fn main() -> Result<()> {
         }
         Commands::Gdrive { once } => {
             run_gdrive_service(&cli.options, cli.mount_base, cli.data_dir, once).await?;
+        }
+        Commands::Import { once } => {
+            run_import_service(&cli.options, cli.mount_base, cli.data_dir, once).await?;
+        }
+        Commands::Tunnel => {
+            run_tunnel_service(&cli.options, cli.data_dir).await?;
         }
     }
 

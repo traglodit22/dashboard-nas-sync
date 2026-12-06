@@ -1,9 +1,11 @@
 ARG BUILD_FROM
 FROM ${BUILD_FROM}
 
-ARG WORKER_VERSION=0.15.0
+ARG WORKER_VERSION=0.16.0
 
-RUN apk add --no-cache bash curl jq coreutils python3 openssh-client unzip exiftool \
+# 100% Rust worker — python3, jq, unzip и все старые скрипты удалены.
+# Оставлены только внешние специализированные утилиты (media, rclone, ssh, exiftool).
+RUN apk add --no-cache bash curl coreutils openssh-client exiftool \
     ffmpeg vips-tools vips-heif libheif-tools rclone \
     && rclone version | head -1
 
@@ -32,10 +34,4 @@ RUN chmod 755 /usr/local/bin/nas-sync-worker \
   /etc/services.d/archive-sync-tunnel/run \
   /etc/services.d/archive-sync-import/run \
   /etc/services.d/archive-sync-previews/run \
-  /etc/services.d/archive-sync-gdrive/run \
-  /usr/local/bin/archive-sync \
-  /usr/local/bin/archive-sync-api \
-  /usr/local/bin/archive-import \
-  /usr/local/bin/archive-previews \
-  /usr/local/bin/archive-sync-gdrive \
-  /usr/local/bin/archive-import-legacy
+  /etc/services.d/archive-sync-gdrive/run
