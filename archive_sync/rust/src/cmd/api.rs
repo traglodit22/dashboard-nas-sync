@@ -309,9 +309,7 @@ pub async fn run_server(cfg: ApiConfig) -> Result<()> {
 }
 
 pub fn load_tls_config(cert_path: &Path, key_path: &Path) -> Result<ServerConfig> {
-    // Use ring provider intentionally (no PQ ClientHello/key-share, matching deploy/node-tls-curves.cjs).
-    #[allow(deprecated)]
-    let _ = rustls::crypto::ring::default_provider().install_default();
+    crate::http_client::install_crypto_provider();
     let cert_file = File::open(cert_path)
         .with_context(|| format!("failed to open TLS cert {}", cert_path.display()))?;
     let mut cert_reader = BufReader::new(cert_file);

@@ -18,6 +18,12 @@ use nas_sync_worker::auth::TokenSource;
 use nas_sync_worker::cmd::api::{
     build_router, load_tls_config, serve_tls_loop, ApiConfig, ApiState,
 };
+use nas_sync_worker::http_client::install_crypto_provider;
+
+fn test_client() -> Client {
+    install_crypto_provider();
+    Client::new()
+}
 
 type HmacSha256 = Hmac<Sha256>;
 
@@ -77,7 +83,7 @@ async fn spawn_test_server(mount_check_enabled: bool, mount_base: PathBuf) -> Te
 #[tokio::test]
 async fn ping_and_cors_preflight() {
     let srv = spawn_test_server(false, PathBuf::from("/nonexistent")).await;
-    let client = Client::new();
+    let client = test_client();
 
     // Allowed origin receives CORS headers without auth.
     let resp = client
@@ -127,7 +133,7 @@ async fn ping_and_cors_preflight() {
 #[tokio::test]
 async fn file_crud_range_md5_mime_and_signed_url() {
     let srv = spawn_test_server(false, PathBuf::from("/nonexistent")).await;
-    let client = Client::new();
+    let client = test_client();
     let bearer = format!("Bearer {}", srv.token);
 
     // Unauthorized blocked.
@@ -293,7 +299,7 @@ async fn mount_guard_blocks_when_share_unmounted() {
     let addr = listener.local_addr().unwrap();
     tokio::spawn(async move { axum::serve(listener, app).await.unwrap() });
 
-    let resp = Client::new()
+    let resp = test_client()
         .put(format!("http://{addr}/files/a.txt"))
         .header(AUTHORIZATION, format!("Bearer {token}"))
         .body(b"hello".to_vec())
@@ -307,7 +313,7 @@ async fn mount_guard_blocks_when_share_unmounted() {
 #[tokio::test]
 async fn status_and_control_endpoints() {
     let srv = spawn_test_server(false, PathBuf::from("/nonexistent")).await;
-    let client = Client::new();
+    let client = test_client();
     let bearer = format!("Bearer {}", srv.token);
 
     // Idle default when no state files exist.

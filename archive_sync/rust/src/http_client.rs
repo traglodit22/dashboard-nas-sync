@@ -5,11 +5,16 @@ use reqwest::header::{HeaderMap, HeaderValue, AUTHORIZATION};
 use reqwest::{Client, Method, Response, StatusCode};
 use serde::Serialize;
 
-/// Builds a shared rustls-backed HTTP client with sensible connect/read defaults.
-pub fn build_http_client(connect_timeout: Duration, total_timeout: Option<Duration>) -> Result<Client> {
-    // Use ring provider intentionally (no PQ ClientHello, matching deploy/node-tls-curves.cjs).
+/// Installs the `ring` rustls CryptoProvider once per process (no PQ ClientHello,
+/// matching `deploy/node-tls-curves.cjs` for Russian DPI compatibility).
+pub fn install_crypto_provider() {
     #[allow(deprecated)]
     let _ = rustls::crypto::ring::default_provider().install_default();
+}
+
+/// Builds a shared rustls-backed HTTP client with sensible connect/read defaults.
+pub fn build_http_client(connect_timeout: Duration, total_timeout: Option<Duration>) -> Result<Client> {
+    install_crypto_provider();
     let mut builder = Client::builder()
         .connect_timeout(connect_timeout)
         .tcp_keepalive(Duration::from_secs(30))
