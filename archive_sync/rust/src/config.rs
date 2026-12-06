@@ -40,6 +40,30 @@ pub struct AddonOptions {
     pub tls_port: u16,
     #[serde(default = "default_tls_cert_dir")]
     pub tls_cert_dir: PathBuf,
+
+    #[serde(default)]
+    pub previews_enabled: bool,
+    #[serde(default)]
+    pub previews_parallel: Option<usize>,
+
+    #[serde(default)]
+    pub gdrive_enabled: Option<bool>,
+    #[serde(default)]
+    pub gdrive_rclone_config: Option<PathBuf>,
+    #[serde(default)]
+    pub gdrive_plan_json: Option<String>,
+    #[serde(default)]
+    pub gdrive_window_start_utc: Option<u32>,
+    #[serde(default)]
+    pub gdrive_window_hours: Option<u32>,
+    #[serde(default)]
+    pub gdrive_max_transfer_gb: Option<u64>,
+    #[serde(default)]
+    pub gdrive_max_delete: Option<u64>,
+    #[serde(default)]
+    pub gdrive_bwlimit: Option<String>,
+    #[serde(default)]
+    pub gdrive_versions_days: Option<i64>,
 }
 
 #[derive(Debug, Clone, Deserialize)]
@@ -76,6 +100,58 @@ impl AddonOptions {
                     && !p.worker_id.trim().is_empty()
             })
             .collect()
+    }
+
+    pub fn effective_previews_parallel(&self) -> usize {
+        self.previews_parallel.unwrap_or(4).clamp(1, 8)
+    }
+
+    pub fn effective_gdrive_enabled(&self) -> bool {
+        self.gdrive_enabled.unwrap_or(false)
+    }
+
+    pub fn effective_gdrive_rclone_config(&self) -> PathBuf {
+        self.gdrive_rclone_config
+            .as_ref()
+            .filter(|p| !p.as_os_str().is_empty())
+            .cloned()
+            .unwrap_or_else(|| PathBuf::from("/homeassistant/.rclone/rclone.conf"))
+    }
+
+    pub fn effective_gdrive_plan_json(&self) -> &str {
+        self.gdrive_plan_json
+            .as_deref()
+            .map(str::trim)
+            .filter(|s| !s.is_empty())
+            .unwrap_or("[]")
+    }
+
+    pub fn effective_gdrive_window_start_utc(&self) -> u32 {
+        self.gdrive_window_start_utc.unwrap_or(22).min(23)
+    }
+
+    pub fn effective_gdrive_window_hours(&self) -> u32 {
+        self.gdrive_window_hours.unwrap_or(6).clamp(1, 24)
+    }
+
+    pub fn effective_gdrive_max_transfer_gb(&self) -> u64 {
+        self.gdrive_max_transfer_gb.unwrap_or(700).max(1)
+    }
+
+    pub fn effective_gdrive_max_delete(&self) -> u64 {
+        self.gdrive_max_delete.unwrap_or(2000)
+    }
+
+    pub fn effective_gdrive_bwlimit(&self) -> String {
+        self.gdrive_bwlimit
+            .as_deref()
+            .map(str::trim)
+            .unwrap_or("")
+            .to_string()
+    }
+
+    pub fn effective_gdrive_versions_days(&self) -> i64 {
+        self.gdrive_versions_days.unwrap_or(90).max(1)
     }
 }
 

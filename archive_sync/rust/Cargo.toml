@@ -1,6 +1,6 @@
 [package]
 name = "nas-sync-worker"
-version = "0.14.1"
+version = "0.15.0"
 edition = "2021"
 description = "Unified Rust worker for Home Assistant Archive Sync add-on (api, backup, previews, gdrive, import)"
 
@@ -8,7 +8,9 @@ description = "Unified Rust worker for Home Assistant Archive Sync add-on (api, 
 anyhow = "1"
 arc-swap = "1"
 axum = { version = "0.8", features = ["tokio", "http1", "http2"] }
+base64 = "0.22"
 bytes = "1"
+chrono = { version = "0.4", default-features = false, features = ["clock", "std"] }
 clap = { version = "4", features = ["derive", "env"] }
 dashmap = "6"
 futures-util = "0.3"
@@ -19,6 +21,7 @@ hyper-util = { version = "0.1", features = ["tokio", "server-auto", "service"] }
 md-5 = "0.10"
 percent-encoding = "2"
 rand = "0.8"
+regex = "1"
 reqwest = { version = "0.12", default-features = false, features = ["rustls-tls-webpki-roots-no-provider", "stream", "json", "http2"] }
 rustls = { version = "0.23", default-features = false, features = ["ring", "logging", "std", "tls12"] }
 rustls-pemfile = "2"
@@ -26,16 +29,17 @@ serde = { version = "1", features = ["derive"] }
 serde_json = "1"
 sha2 = "0.10"
 subtle = "2"
+tempfile = "3"
 tokio = { version = "1", features = ["full"] }
 tokio-rustls = { version = "0.26", default-features = false, features = ["ring", "logging", "tls12"] }
 tokio-util = { version = "0.7", features = ["io"] }
 tower = { version = "0.5", features = ["util"] }
 tracing = "0.1"
 tracing-subscriber = { version = "0.3", features = ["env-filter", "fmt"] }
+uuid = { version = "1", features = ["v4"] }
 
 [dev-dependencies]
 rcgen = { version = "0.13", default-features = false, features = ["crypto", "ring", "pem"] }
-tempfile = "3"
 
 [profile.release]
 lto = true

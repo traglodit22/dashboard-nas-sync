@@ -10,6 +10,8 @@ use tracing_subscriber::EnvFilter;
 use nas_sync_worker::auth::TokenSource;
 use nas_sync_worker::cmd::api::{run_server, ApiConfig};
 use nas_sync_worker::cmd::backup::run_backup_service;
+use nas_sync_worker::cmd::gdrive::run_gdrive_service;
+use nas_sync_worker::cmd::previews::run_previews_service;
 use nas_sync_worker::config::AddonOptions;
 
 #[derive(Parser, Debug)]
@@ -41,6 +43,18 @@ enum Commands {
     /// Run resumable multi-project backup sync worker
     Backup {
         /// Run a single sync pass and exit
+        #[arg(long)]
+        once: bool,
+    },
+    /// Run gallery previews and video metadata worker
+    Previews {
+        /// Process a single batch and exit
+        #[arg(long)]
+        once: bool,
+    },
+    /// Run nightly NAS -> Google Drive rclone backup worker
+    Gdrive {
+        /// Run a single pass immediately (ignoring window) and exit
         #[arg(long)]
         once: bool,
     },
@@ -92,6 +106,12 @@ async fn main() -> Result<()> {
         }
         Commands::Backup { once } => {
             run_backup_service(&cli.options, cli.mount_base, once).await?;
+        }
+        Commands::Previews { once } => {
+            run_previews_service(&cli.options, once).await?;
+        }
+        Commands::Gdrive { once } => {
+            run_gdrive_service(&cli.options, cli.mount_base, cli.data_dir, once).await?;
         }
     }
 

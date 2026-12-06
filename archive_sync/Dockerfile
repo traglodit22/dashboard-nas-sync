@@ -1,7 +1,7 @@
 ARG BUILD_FROM
 FROM ${BUILD_FROM}
 
-ARG WORKER_VERSION=0.14.1
+ARG WORKER_VERSION=0.15.0
 
 RUN apk add --no-cache bash curl jq coreutils python3 openssh-client unzip exiftool \
     ffmpeg vips-tools vips-heif libheif-tools rclone \
