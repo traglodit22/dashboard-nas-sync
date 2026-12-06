@@ -1,29 +1,4 @@
 #!/usr/bin/with-contenv bash
-# File API (read/write /share по HTTP, Bearer token) для доступа Dashboard к NAS.
+# File API (HTTP :8099 + HTTPS :8443 с TLS hot-reload, Bearer + LAN HMAC) на Rust.
 set -euo pipefail
-
-options=/data/options.json
-files_enabled="$(jq -r '.files_enabled // false' "$options")"
-files_root="$(jq -r '.files_root // "/share/NAS"' "$options")"
-token_file="$(jq -r '.token_file' "$options")"
-mount_check_enabled="$(jq -r 'if .mount_check_enabled == null then true else .mount_check_enabled end' "$options")"
-
-if [[ "$files_enabled" != "true" ]]; then
-  echo "File API disabled (files_enabled != true)"
-  exec sleep infinity
-fi
-
-files_token_file="$(jq -r '.files_token_file // ""' "$options")"
-
-tls_port="$(jq -r '.tls_port // 8443' "$options")"
-tls_cert_dir="$(jq -r '.tls_cert_dir // "/share/NAS/.tls/nas.plansolo.ru"' "$options")"
-
-export NAS_SYNC_TOKEN_FILE="$token_file"
-export NAS_FILES_TOKEN_FILE="$files_token_file"
-export NAS_FILES_ENABLED="true"
-export NAS_FILES_ROOT="$files_root"
-export NAS_TLS_PORT="$tls_port"
-export NAS_TLS_CERT_DIR="$tls_cert_dir"
-export MOUNT_CHECK_ENABLED="$mount_check_enabled"
-
-exec archive-sync-api
+exec /usr/local/bin/nas-sync-worker api --options /data/options.json
